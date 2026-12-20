@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"log/slog"
 	"net/http"
@@ -15,6 +16,12 @@ import (
 )
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
 	if os.Getenv("LOG_LEVEL") == "debug" {
 		slog.SetLogLoggerLevel(slog.LevelDebug)
 	}
@@ -32,10 +39,16 @@ func main() {
 	redisClient := redis.NewClient(&redis.Options{
 		Addr:     redisAddress,
 		Password: os.Getenv("REDIS_PASSWORD"),
-		// При потере ответа повтор XADD может добавить замер дважды
+		// Отключает автоматический повтор команд Redis
 		MaxRetries: -1,
 	})
-	defer redisClient.Close()
+	defer func() {
+		if closeError := redisClient.Close(); closeError != nil {
+			log.Printf(
+				"Ошибка закрытия Redis-клиента: %v", closeError,
+			)
+		}
+	}()
 	metricStore := storage.NewRedisStore(redisClient)
 	metricService := application.NewMetricService(metricStore)
 
@@ -47,7 +60,7 @@ func main() {
 	}
 	router, err := transport.NewRouter("openapi.yaml", savers)
 	if err != nil {
-		log.Fatalf("Не удалось загрузить контракт API: %v", err)
+		return fmt.Errorf("не удалось загрузить контракт API: %w", err)
 	}
 
 	server := &http.Server{
@@ -61,6 +74,9 @@ func main() {
 	log.Printf("Запуск HTTP-сервера на %s", address)
 	serverError := server.ListenAndServe()
 	if serverError != nil {
-		log.Fatalf("HTTP-сервер завершился с ошибкой: %v", serverError)
+		return fmt.Errorf(
+			"HTTP-сервер завершился с ошибкой: %w", serverError,
+		)
 	}
+	return nil
 }

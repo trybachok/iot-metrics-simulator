@@ -28,7 +28,8 @@ func AnalyzeMetric(
 		return MetricAnalysis{Average: minimum}, true
 	}
 
-	// Степень двойки защищает сумму и квадраты от переполнения
+	// Вычисляет наибольшую степень двойки,
+	// не превышающую максимум замеров (для защиты от переполнения)
 	_, exponent := math.Frexp(maximum)
 	scale := math.Ldexp(1, exponent-1)
 	sum := 0.0
