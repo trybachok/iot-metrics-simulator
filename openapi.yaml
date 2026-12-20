@@ -1,0 +1,195 @@
+openapi: 3.0.4
+info:
+  title: IoT Metrics Simulator
+  version: 0.1.0
+  description: API входящих запросов синтетических метрик
+
+paths:
+  /metrics/cpu:
+    post:
+      operationId: submitCPU
+      summary: CPU
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CPUMetric'
+      responses:
+        '202':
+          $ref: '#/components/responses/Accepted'
+        '400':
+          $ref: '#/components/responses/InvalidMetric'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /metrics/rps:
+    post:
+      operationId: submitRPS
+      summary: Частота запросов
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RPSMetric'
+      responses:
+        '202':
+          $ref: '#/components/responses/Accepted'
+        '400':
+          $ref: '#/components/responses/InvalidMetric'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /metrics/latency:
+    post:
+      operationId: submitLatency
+      summary: Задержка ответа
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LatencyMetric'
+      responses:
+        '202':
+          $ref: '#/components/responses/Accepted'
+        '400':
+          $ref: '#/components/responses/InvalidMetric'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /metrics/memory:
+    post:
+      operationId: submitMemory
+      summary: Использование памяти
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemoryMetric'
+      responses:
+        '202':
+          $ref: '#/components/responses/Accepted'
+        '400':
+          $ref: '#/components/responses/InvalidMetric'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+components:
+  schemas:
+    Timestamp:
+      type: string
+      format: date-time
+      description: Время замера
+      example: '2026-12-20T12:00:00Z'
+
+    CPUMetric:
+      type: object
+      additionalProperties: false
+      required: [timestamp, cpu]
+      properties:
+        timestamp:
+          $ref: '#/components/schemas/Timestamp'
+        cpu:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          description: Загрузка CPU, %
+          example: 42.5
+
+    RPSMetric:
+      type: object
+      additionalProperties: false
+      required: [timestamp, rps]
+      properties:
+        timestamp:
+          $ref: '#/components/schemas/Timestamp'
+        rps:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1.7976931348623157e+308
+          description: Число запросов в секунду
+          example: 310.5
+
+    LatencyMetric:
+      type: object
+      additionalProperties: false
+      required: [timestamp, latency_ms]
+      properties:
+        timestamp:
+          $ref: '#/components/schemas/Timestamp'
+        latency_ms:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1.7976931348623157e+308
+          description: Задержка ответа, мс
+          example: 24.7
+
+    MemoryMetric:
+      type: object
+      additionalProperties: false
+      required: [timestamp, memory_percent]
+      properties:
+        timestamp:
+          $ref: '#/components/schemas/Timestamp'
+        memory_percent:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          description: Используемая оперативная память, %
+          example: 68.2
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [invalid_metric, unsupported_media_type, unavailable]
+        message:
+          type: string
+
+  responses:
+    Accepted:
+      description: Успешно принято
+    InvalidMetric:
+      description: Тело запроса не соответствует схеме
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: invalid_metric
+            message: Недопустимый формат
+    UnsupportedMediaType:
+      description: Неподдерживаемый тип данных
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: unsupported_media_type
+            message: Неподдерживаемый тип данных
+    Unavailable:
+      description: Сервис временно не доступен
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: unavailable
+            message: Сервис временно не доступен
