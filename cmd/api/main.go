@@ -6,7 +6,8 @@ import (
 	"os"
 	"time"
 
-	"iot-metrics-simulator/internal/domain"
+	"github.com/redis/go-redis/v9"
+
 	"iot-metrics-simulator/internal/storage"
 	"iot-metrics-simulator/internal/transport"
 )
@@ -17,16 +18,25 @@ func main() {
 		address = "127.0.0.1:8080"
 	}
 
-	var cpuWindow storage.Window[domain.CPUMetric]
-	var rpsWindow storage.Window[domain.RPSMetric]
-	var latencyWindow storage.Window[domain.LatencyMetric]
-	var memoryWindow storage.Window[domain.MemoryMetric]
+	redisAddress := os.Getenv("REDIS_ADDR")
+	if redisAddress == "" {
+		redisAddress = "127.0.0.1:6379"
+	}
+
+	redisClient := redis.NewClient(&redis.Options{
+		Addr:     redisAddress,
+		Password: os.Getenv("REDIS_PASSWORD"),
+		// Повтор XADD после потери ответа может добавить тот же замер дважды
+		MaxRetries: -1,
+	})
+	defer redisClient.Close()
+	metricStore := storage.NewRedisStore(redisClient)
 
 	router, err := transport.NewRouter("openapi.yaml", transport.MetricSavers{
-		CPU:     cpuWindow.Save,
-		RPS:     rpsWindow.Save,
-		Latency: latencyWindow.Save,
-		Memory:  memoryWindow.Save,
+		CPU:     metricStore.SaveCPU,
+		RPS:     metricStore.SaveRPS,
+		Latency: metricStore.SaveLatency,
+		Memory:  metricStore.SaveMemory,
 	})
 	if err != nil {
 		log.Fatalf("Не удалось загрузить контракт API: %v", err)
