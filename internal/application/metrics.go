@@ -12,12 +12,39 @@ type MetricStore interface {
 	Append(context.Context, string, time.Time, float64) ([]float64, error)
 }
 
+const analysisQueueSize = 128
+
+type analysisTask struct {
+	metricName     string
+	value          float64
+	previousValues []float64
+}
+
 type MetricService struct {
-	store MetricStore
+	store        MetricStore
+	analysisJobs chan analysisTask
+	analysisDone chan struct{}
 }
 
 func NewMetricService(store MetricStore) *MetricService {
-	return &MetricService{store: store}
+	return &MetricService{
+		store:        store,
+		analysisJobs: make(chan analysisTask, analysisQueueSize),
+		analysisDone: make(chan struct{}),
+	}
+}
+
+func (service *MetricService) RunAnalytics() {
+	defer close(service.analysisDone)
+	for task := range service.analysisJobs {
+		analyze(task)
+	}
+}
+
+// StopAnalytics закрывает канал и ждет обработки задач из него
+func (service *MetricService) StopAnalytics() {
+	close(service.analysisJobs)
+	<-service.analysisDone
 }
 
 func (service *MetricService) SaveCPU(
@@ -66,30 +93,40 @@ func (service *MetricService) save(
 		return err
 	}
 
-	result, ready := domain.AnalyzeMetric(previousValues, value)
+	if len(previousValues) == domain.AnalysisWindowSize {
+		service.analysisJobs <- analysisTask{
+			metricName:     metricName,
+			value:          value,
+			previousValues: previousValues,
+		}
+	}
+	return nil
+}
+
+func analyze(task analysisTask) {
+	result, ready := domain.AnalyzeMetric(task.previousValues, task.value)
 	if !ready {
-		return nil
+		return
 	}
 	if !result.HasZScore {
-		slog.DebugContext(
-			requestContext, "Рассчитано скользящее среднее",
-			"metric", metricName, "average", result.Average,
+		slog.Debug(
+			"Рассчитано скользящее среднее",
+			"metric", task.metricName, "average", result.Average,
 		)
-		return nil
+		return
 	}
 	if result.Anomaly {
-		slog.WarnContext(
-			requestContext, "Обнаружена аномалия",
-			"metric", metricName, "average", result.Average,
+		slog.Warn(
+			"Обнаружена аномалия",
+			"metric", task.metricName, "average", result.Average,
 			"z_score", result.ZScore,
 		)
-		return nil
+		return
 	}
 
-	slog.DebugContext(
-		requestContext, "Рассчитана статистика замера",
-		"metric", metricName, "average", result.Average,
+	slog.Debug(
+		"Рассчитана статистика замера",
+		"metric", task.metricName, "average", result.Average,
 		"z_score", result.ZScore,
 	)
-	return nil
 }
