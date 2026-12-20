@@ -11,7 +11,10 @@ type MetricAnalysis struct {
 	Anomaly   bool
 }
 
-func AnalyzeMetric(previousValues []float64, newValue float64) (MetricAnalysis, bool) {
+func AnalyzeMetric(
+	previousValues []float64,
+	newValue float64,
+) (MetricAnalysis, bool) {
 	if len(previousValues) != AnalysisWindowSize {
 		return MetricAnalysis{}, false
 	}
@@ -25,7 +28,7 @@ func AnalyzeMetric(previousValues []float64, newValue float64) (MetricAnalysis, 
 		return MetricAnalysis{Average: minimum}, true
 	}
 
-	// Масштаб в виде степени двойки защищает сумму и квадраты от переполнения
+	// Степень двойки защищает сумму и квадраты от переполнения
 	_, exponent := math.Frexp(maximum)
 	scale := math.Ldexp(1, exponent-1)
 	sum := 0.0

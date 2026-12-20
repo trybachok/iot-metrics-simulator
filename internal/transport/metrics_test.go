@@ -38,22 +38,43 @@ func TestMetricRoutesSaveValidatedValues(t *testing.T) {
 		{"/metrics/latency", `"latency_ms":24.7`},
 		{"/metrics/memory", `"memory_percent":100`},
 	} {
-		request := httptest.NewRequest(http.MethodPost, testCase.path, strings.NewReader(
-			`{"timestamp":"2026-12-20t12:00:00+03:00",`+testCase.value+`}`))
-		request.Header.Set("Content-Type", "application/json; charset=utf-8")
+		body := `{"timestamp":"2026-12-20t12:00:00+03:00",` +
+			testCase.value + `}`
+		request := httptest.NewRequest(
+			http.MethodPost, testCase.path, strings.NewReader(body),
+		)
+		request.Header.Set(
+			"Content-Type", "application/json; charset=utf-8",
+		)
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, request)
 
-		if response.Code != http.StatusAccepted || response.Body.Len() != 0 {
-			t.Fatalf("%s: получен статус %d с телом %q, ожидался 202 без тела", testCase.path, response.Code, response.Body)
+		if response.Code != http.StatusAccepted ||
+			response.Body.Len() != 0 {
+			t.Fatalf(
+				"%s: получен статус %d с телом %q, "+
+					"ожидался 202 без тела",
+				testCase.path, response.Code, response.Body,
+			)
 		}
 	}
 
+	expectedLatency := domain.LatencyMetric{
+		Timestamp: timestamp,
+		LatencyMS: 24.7,
+	}
+	expectedMemory := domain.MemoryMetric{
+		Timestamp:     timestamp,
+		MemoryPercent: 100,
+	}
 	if cpu != (domain.CPUMetric{Timestamp: timestamp, CPU: 0}) ||
 		rps != (domain.RPSMetric{Timestamp: timestamp, RPS: 310.5}) ||
-		latency != (domain.LatencyMetric{Timestamp: timestamp, LatencyMS: 24.7}) ||
-		memory != (domain.MemoryMetric{Timestamp: timestamp, MemoryPercent: 100}) {
-		t.Fatalf("сохранены неверные замеры: %+v %+v %+v %+v", cpu, rps, latency, memory)
+		latency != expectedLatency ||
+		memory != expectedMemory {
+		t.Fatalf(
+			"сохранены неверные замеры: %+v %+v %+v %+v",
+			cpu, rps, latency, memory,
+		)
 	}
 }
 
@@ -66,55 +87,146 @@ func TestCPURejectsInvalidRequests(t *testing.T) {
 		status      int
 		code        string
 	}{
-		{"отсутствует Content-Type", "", validBody, 415, "unsupported_media_type"},
-		{"неверный Content-Type", "text/plain", validBody, 415, "unsupported_media_type"},
-		{"отсутствует значение", "application/json", `{"timestamp":"2026-12-20T12:00:00Z"}`, 400, "invalid_metric"},
-		{"значение null", "application/json", `{"timestamp":"2026-12-20T12:00:00Z","cpu":null}`, 400, "invalid_metric"},
-		{"строка вместо числа", "application/json", `{"timestamp":"2026-12-20T12:00:00Z","cpu":"50"}`, 400, "invalid_metric"},
-		{"значение вне диапазона", "application/json", `{"timestamp":"2026-12-20T12:00:00Z","cpu":101}`, 400, "invalid_metric"},
-		{"несуществующая дата", "application/json", `{"timestamp":"2026-02-30T12:00:00Z","cpu":50}`, 400, "invalid_metric"},
-		{"часы из одной цифры", "application/json", `{"timestamp":"2026-12-20T1:00:00Z","cpu":50}`, 400, "invalid_metric"},
-		{"запятая в долях секунды", "application/json", `{"timestamp":"2026-12-20T12:00:00,1Z","cpu":50}`, 400, "invalid_metric"},
-		{"отсутствует часовой пояс", "application/json", `{"timestamp":"2026-12-20T12:00:00","cpu":50}`, 400, "invalid_metric"},
-		{"недопустимое смещение времени", "application/json", `{"timestamp":"2026-12-20T12:00:00+24:00","cpu":50}`, 400, "invalid_metric"},
-		{"неизвестный ключ", "application/json", `{"timestamp":"2026-12-20T12:00:00Z","CPU":50}`, 400, "invalid_metric"},
-		{"лишнее поле", "application/json", `{"timestamp":"2026-12-20T12:00:00Z","cpu":50,"rps":100}`, 400, "invalid_metric"},
-		{"повторный ключ", "application/json", `{"timestamp":"2026-12-20T12:00:00Z","cpu":50,"cpu":60}`, 400, "invalid_metric"},
-		{"лишние данные после замера", "application/json", validBody + ` {}`, 400, "invalid_metric"},
-		{"превышен размер тела", "application/json", validBody + strings.Repeat(" ", maxMetricBodyBytes), 400, "invalid_metric"},
+		{
+			"отсутствует Content-Type", "",
+			validBody, 415, "unsupported_media_type",
+		},
+		{
+			"неверный Content-Type", "text/plain",
+			validBody, 415, "unsupported_media_type",
+		},
+		{
+			"отсутствует значение", "application/json",
+			`{"timestamp":"2026-12-20T12:00:00Z"}`,
+			400, "invalid_metric",
+		},
+		{
+			"значение null", "application/json",
+			`{"timestamp":"2026-12-20T12:00:00Z","cpu":null}`,
+			400, "invalid_metric",
+		},
+		{
+			"строка вместо числа", "application/json",
+			`{"timestamp":"2026-12-20T12:00:00Z","cpu":"50"}`,
+			400, "invalid_metric",
+		},
+		{
+			"значение вне диапазона", "application/json",
+			`{"timestamp":"2026-12-20T12:00:00Z","cpu":101}`,
+			400, "invalid_metric",
+		},
+		{
+			"несуществующая дата", "application/json",
+			`{"timestamp":"2026-02-30T12:00:00Z","cpu":50}`,
+			400, "invalid_metric",
+		},
+		{
+			"часы из одной цифры", "application/json",
+			`{"timestamp":"2026-12-20T1:00:00Z","cpu":50}`,
+			400, "invalid_metric",
+		},
+		{
+			"запятая в долях секунды", "application/json",
+			`{"timestamp":"2026-12-20T12:00:00,1Z","cpu":50}`,
+			400, "invalid_metric",
+		},
+		{
+			"отсутствует часовой пояс", "application/json",
+			`{"timestamp":"2026-12-20T12:00:00","cpu":50}`,
+			400, "invalid_metric",
+		},
+		{
+			"недопустимое смещение времени", "application/json",
+			`{"timestamp":"2026-12-20T12:00:00+24:00","cpu":50}`,
+			400, "invalid_metric",
+		},
+		{
+			"неизвестный ключ", "application/json",
+			`{"timestamp":"2026-12-20T12:00:00Z","CPU":50}`,
+			400, "invalid_metric",
+		},
+		{
+			"лишнее поле", "application/json",
+			`{"timestamp":"2026-12-20T12:00:00Z",` +
+				`"cpu":50,"rps":100}`,
+			400, "invalid_metric",
+		},
+		{
+			"повторный ключ", "application/json",
+			`{"timestamp":"2026-12-20T12:00:00Z",` +
+				`"cpu":50,"cpu":60}`,
+			400, "invalid_metric",
+		},
+		{
+			"лишние данные после замера", "application/json",
+			validBody + ` {}`, 400, "invalid_metric",
+		},
+		{
+			"превышен размер тела", "application/json",
+			validBody + strings.Repeat(" ", maxMetricBodyBytes),
+			400, "invalid_metric",
+		},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			handler := newTestRouter(t, MetricSavers{CPU: func(context.Context, domain.CPUMetric) error {
-				t.Fatal("некорректный замер передан в хранилище")
+			rejectSave := func(
+				context.Context, domain.CPUMetric,
+			) error {
+				t.Fatal(
+					"некорректный замер передан " +
+						"в хранилище",
+				)
 				return nil
-			}})
-			request := httptest.NewRequest(http.MethodPost, "/metrics/cpu", strings.NewReader(testCase.body))
+			}
+			handler := newTestRouter(
+				t, MetricSavers{CPU: rejectSave},
+			)
+			request := httptest.NewRequest(
+				http.MethodPost, "/metrics/cpu",
+				strings.NewReader(testCase.body),
+			)
 			request.Header.Set("Content-Type", testCase.contentType)
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
 
+			expectedCode := `"code":"` + testCase.code + `"`
+			contentType := response.Header().Get("Content-Type")
+			body := response.Body.String()
 			if response.Code != testCase.status ||
-				response.Header().Get("Content-Type") != "application/json" ||
-				!strings.Contains(response.Body.String(), `"code":"`+testCase.code+`"`) {
-				t.Fatalf("получен статус %d с телом %q, ожидался статус %d с кодом %s", response.Code, response.Body, testCase.status, testCase.code)
+				contentType != "application/json" ||
+				!strings.Contains(body, expectedCode) {
+				t.Fatalf(
+					"статус %d, тело %q, "+
+						"ожидался статус %d с кодом %s",
+					response.Code, body,
+					testCase.status, testCase.code,
+				)
 			}
 		})
 	}
 }
 
 func TestCPUReportsStorageFailure(t *testing.T) {
-	handler := newTestRouter(t, MetricSavers{CPU: func(context.Context, domain.CPUMetric) error {
+	failSave := func(context.Context, domain.CPUMetric) error {
 		return errors.New("внутренняя ошибка хранилища")
-	}})
-	request := httptest.NewRequest(http.MethodPost, "/metrics/cpu", strings.NewReader(
-		`{"timestamp":"2026-12-20T12:00:00Z","cpu":50}`))
+	}
+	handler := newTestRouter(t, MetricSavers{CPU: failSave})
+	body := `{"timestamp":"2026-12-20T12:00:00Z","cpu":50}`
+	request := httptest.NewRequest(
+		http.MethodPost, "/metrics/cpu", strings.NewReader(body),
+	)
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 
+	expectedBody := `{"code":"unavailable",` +
+		`"message":"Сервис временно не доступен"}` + "\n"
 	if response.Code != http.StatusServiceUnavailable ||
-		response.Body.String() != "{\"code\":\"unavailable\",\"message\":\"Сервис временно не доступен\"}\n" {
-		t.Fatalf("получен статус %d с телом %q, ожидался 503 с кодом unavailable", response.Code, response.Body)
+		response.Body.String() != expectedBody {
+		t.Fatalf(
+			"получен статус %d с телом %q, "+
+				"ожидался 503 с кодом unavailable",
+			response.Code, response.Body,
+		)
 	}
 }
 
@@ -123,14 +235,19 @@ func TestRouterUsesSchemaLoadedAtStartup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	updatedDocument := strings.Replace(string(openAPIDocument), "maximum: 100", "maximum: 80", 1)
+	updatedDocument := strings.Replace(
+		string(openAPIDocument), "maximum: 100", "maximum: 80", 1,
+	)
 	openAPIPath := filepath.Join(t.TempDir(), "openapi.yaml")
-	if err := os.WriteFile(openAPIPath, []byte(updatedDocument), 0o600); err != nil {
+	err = os.WriteFile(openAPIPath, []byte(updatedDocument), 0o600)
+	if err != nil {
 		t.Fatal(err)
 	}
 
 	var savedMetric domain.CPUMetric
-	handler, err := NewRouter(openAPIPath, MetricSavers{CPU: recordMetric(&savedMetric)})
+	handler, err := NewRouter(
+		openAPIPath, MetricSavers{CPU: recordMetric(&savedMetric)},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,24 +255,36 @@ func TestRouterUsesSchemaLoadedAtStartup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	request := httptest.NewRequest(http.MethodPost, "/metrics/cpu", strings.NewReader(
-		`{"timestamp":"2026-12-20T12:00:00Z","cpu":90}`))
+	body := `{"timestamp":"2026-12-20T12:00:00Z","cpu":90}`
+	request := httptest.NewRequest(
+		http.MethodPost, "/metrics/cpu", strings.NewReader(body),
+	)
 	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 
-	if response.Code != http.StatusBadRequest || !savedMetric.Timestamp.IsZero() {
-		t.Fatalf("получен статус %d, запрос должен быть отклонен по схеме OpenAPI", response.Code)
+	if response.Code != http.StatusBadRequest ||
+		!savedMetric.Timestamp.IsZero() {
+		t.Fatalf(
+			"получен статус %d, "+
+				"запрос должен быть отклонен по схеме OpenAPI",
+			response.Code,
+		)
 	}
 
-	request = httptest.NewRequest(http.MethodPost, "/metrics/cpu", strings.NewReader(
-		`{"timestamp":"2026-12-20T12:00:00Z","cpu":70}`))
+	body = `{"timestamp":"2026-12-20T12:00:00Z","cpu":70}`
+	request = httptest.NewRequest(
+		http.MethodPost, "/metrics/cpu", strings.NewReader(body),
+	)
 	request.Header.Set("Content-Type", "application/json")
 	response = httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 
 	if response.Code != http.StatusAccepted || savedMetric.CPU != 70 {
-		t.Fatalf("получен статус %d и CPU %v, ожидалась запись корректного замера", response.Code, savedMetric.CPU)
+		t.Fatalf(
+			"получен статус %d и CPU %v, ожидалась запись замера",
+			response.Code, savedMetric.CPU,
+		)
 	}
 }
 
@@ -168,7 +297,9 @@ func newTestRouter(t *testing.T, savers MetricSavers) http.Handler {
 	return handler
 }
 
-func recordMetric[Metric any](destination *Metric) func(context.Context, Metric) error {
+func recordMetric[Metric any](
+	destination *Metric,
+) func(context.Context, Metric) error {
 	return func(_ context.Context, metric Metric) error {
 		*destination = metric
 		return nil

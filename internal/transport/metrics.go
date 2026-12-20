@@ -29,16 +29,28 @@ type MetricSavers struct {
 }
 
 func NewRouter(openAPIPath string, savers MetricSavers) (http.Handler, error) {
-	schemas, err := loadRequestSchemas(openAPIPath, cpuPath, rpsPath, latencyPath, memoryPath)
+	schemas, err := loadRequestSchemas(
+		openAPIPath, cpuPath, rpsPath, latencyPath, memoryPath,
+	)
 	if err != nil {
 		return nil, err
 	}
 
 	router := http.NewServeMux()
-	router.HandleFunc("POST "+cpuPath, metricHandler(schemas[cpuPath], "cpu", domain.NewCPUMetric, savers.CPU))
-	router.HandleFunc("POST "+rpsPath, metricHandler(schemas[rpsPath], "rps", domain.NewRPSMetric, savers.RPS))
-	router.HandleFunc("POST "+latencyPath, metricHandler(schemas[latencyPath], "latency_ms", domain.NewLatencyMetric, savers.Latency))
-	router.HandleFunc("POST "+memoryPath, metricHandler(schemas[memoryPath], "memory_percent", domain.NewMemoryMetric, savers.Memory))
+	router.HandleFunc("POST "+cpuPath, metricHandler(
+		schemas[cpuPath], "cpu", domain.NewCPUMetric, savers.CPU,
+	))
+	router.HandleFunc("POST "+rpsPath, metricHandler(
+		schemas[rpsPath], "rps", domain.NewRPSMetric, savers.RPS,
+	))
+	router.HandleFunc("POST "+latencyPath, metricHandler(
+		schemas[latencyPath], "latency_ms",
+		domain.NewLatencyMetric, savers.Latency,
+	))
+	router.HandleFunc("POST "+memoryPath, metricHandler(
+		schemas[memoryPath], "memory_percent",
+		domain.NewMemoryMetric, savers.Memory,
+	))
 	return router, nil
 }
 
@@ -49,28 +61,50 @@ func metricHandler[Metric any](
 	save func(context.Context, Metric) error,
 ) http.HandlerFunc {
 	return func(responseWriter http.ResponseWriter, request *http.Request) {
-		mediaType, _, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
+		contentType := request.Header.Get("Content-Type")
+		mediaType, _, err := mime.ParseMediaType(contentType)
 		if err != nil || mediaType != "application/json" {
-			writeError(responseWriter, http.StatusUnsupportedMediaType, "unsupported_media_type", "Неподдерживаемый тип данных")
+			writeError(
+				responseWriter, http.StatusUnsupportedMediaType,
+				"unsupported_media_type",
+				"Неподдерживаемый тип данных",
+			)
 			return
 		}
 
-		requestBody := http.MaxBytesReader(responseWriter, request.Body, maxMetricBodyBytes)
-		timestamp, metricValue, decodeError := decodeMetric(requestBody, requestSchema, valueField)
+		requestBody := http.MaxBytesReader(
+			responseWriter, request.Body, maxMetricBodyBytes,
+		)
+		timestamp, metricValue, decodeError := decodeMetric(
+			requestBody, requestSchema, valueField,
+		)
 		if decodeError != nil {
-			writeError(responseWriter, http.StatusBadRequest, "invalid_metric", "Недопустимый формат")
+			writeError(
+				responseWriter, http.StatusBadRequest,
+				"invalid_metric", "Недопустимый формат",
+			)
 			return
 		}
 
 		metric, validationError := newMetric(timestamp, metricValue)
 		if validationError != nil {
-			writeError(responseWriter, http.StatusBadRequest, "invalid_metric", "Недопустимый формат")
+			writeError(
+				responseWriter, http.StatusBadRequest,
+				"invalid_metric", "Недопустимый формат",
+			)
 			return
 		}
 
-		if saveError := save(request.Context(), metric); saveError != nil {
-			slog.Warn("Не удалось сохранить замер", "field", valueField, "error", saveError)
-			writeError(responseWriter, http.StatusServiceUnavailable, "unavailable", "Сервис временно не доступен")
+		saveError := save(request.Context(), metric)
+		if saveError != nil {
+			slog.Warn(
+				"Не удалось сохранить замер",
+				"field", valueField, "error", saveError,
+			)
+			writeError(
+				responseWriter, http.StatusServiceUnavailable,
+				"unavailable", "Сервис временно не доступен",
+			)
 			return
 		}
 
@@ -83,10 +117,18 @@ type errorResponse struct {
 	Message string `json:"message"`
 }
 
-func writeError(responseWriter http.ResponseWriter, status int, code, message string) {
+func writeError(
+	responseWriter http.ResponseWriter,
+	status int,
+	code, message string,
+) {
 	responseWriter.Header().Set("Content-Type", "application/json")
 	responseWriter.WriteHeader(status)
-	if err := json.NewEncoder(responseWriter).Encode(errorResponse{Code: code, Message: message}); err != nil {
-		slog.Warn("Не удалось отправить HTTP-ответ", "status", status, "error", err)
+	response := errorResponse{Code: code, Message: message}
+	if err := json.NewEncoder(responseWriter).Encode(response); err != nil {
+		slog.Warn(
+			"Не удалось отправить HTTP-ответ",
+			"status", status, "error", err,
+		)
 	}
 }

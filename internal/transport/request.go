@@ -12,12 +12,19 @@ import (
 
 var errInvalidMetric = errors.New("недопустимый формат замера")
 
-func decodeMetric(body io.Reader, schema *openapi3.Schema, valueField string) (time.Time, float64, error) {
+func decodeMetric(
+	body io.Reader,
+	schema *openapi3.Schema,
+	valueField string,
+) (time.Time, float64, error) {
 	var fields map[string]any
 	if err := json.UnmarshalRead(body, &fields); err != nil {
 		return time.Time{}, 0, errInvalidMetric
 	}
-	if err := schema.VisitJSON(fields, openapi3.EnableFormatValidation()); err != nil {
+	validationError := schema.VisitJSON(
+		fields, openapi3.EnableFormatValidation(),
+	)
+	if validationError != nil {
 		return time.Time{}, 0, errInvalidMetric
 	}
 
@@ -27,8 +34,10 @@ func decodeMetric(body io.Reader, schema *openapi3.Schema, valueField string) (t
 		return time.Time{}, 0, errInvalidMetric
 	}
 
-	// После проверки формата преобразуем допустимые строчные t и z для time.Parse
-	timestamp, err := time.Parse(time.RFC3339, strings.ToUpper(timestampText))
+	// time.Parse принимает только прописные T и Z
+	timestamp, err := time.Parse(
+		time.RFC3339, strings.ToUpper(timestampText),
+	)
 	if err != nil {
 		return time.Time{}, 0, errInvalidMetric
 	}

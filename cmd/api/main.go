@@ -32,19 +32,20 @@ func main() {
 	redisClient := redis.NewClient(&redis.Options{
 		Addr:     redisAddress,
 		Password: os.Getenv("REDIS_PASSWORD"),
-		// Повтор XADD после потери ответа может добавить тот же замер дважды
+		// При потере ответа повтор XADD может добавить замер дважды
 		MaxRetries: -1,
 	})
 	defer redisClient.Close()
 	metricStore := storage.NewRedisStore(redisClient)
 	metricService := application.NewMetricService(metricStore)
 
-	router, err := transport.NewRouter("openapi.yaml", transport.MetricSavers{
+	savers := transport.MetricSavers{
 		CPU:     metricService.SaveCPU,
 		RPS:     metricService.SaveRPS,
 		Latency: metricService.SaveLatency,
 		Memory:  metricService.SaveMemory,
-	})
+	}
+	router, err := transport.NewRouter("openapi.yaml", savers)
 	if err != nil {
 		log.Fatalf("Не удалось загрузить контракт API: %v", err)
 	}
