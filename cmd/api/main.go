@@ -2,17 +2,23 @@ package main
 
 import (
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"time"
 
 	"github.com/redis/go-redis/v9"
 
+	"iot-metrics-simulator/internal/application"
 	"iot-metrics-simulator/internal/storage"
 	"iot-metrics-simulator/internal/transport"
 )
 
 func main() {
+	if os.Getenv("LOG_LEVEL") == "debug" {
+		slog.SetLogLoggerLevel(slog.LevelDebug)
+	}
+
 	address := os.Getenv("HTTP_ADDR")
 	if address == "" {
 		address = "127.0.0.1:8080"
@@ -31,12 +37,13 @@ func main() {
 	})
 	defer redisClient.Close()
 	metricStore := storage.NewRedisStore(redisClient)
+	metricService := application.NewMetricService(metricStore)
 
 	router, err := transport.NewRouter("openapi.yaml", transport.MetricSavers{
-		CPU:     metricStore.SaveCPU,
-		RPS:     metricStore.SaveRPS,
-		Latency: metricStore.SaveLatency,
-		Memory:  metricStore.SaveMemory,
+		CPU:     metricService.SaveCPU,
+		RPS:     metricService.SaveRPS,
+		Latency: metricService.SaveLatency,
+		Memory:  metricService.SaveMemory,
 	})
 	if err != nil {
 		log.Fatalf("Не удалось загрузить контракт API: %v", err)
