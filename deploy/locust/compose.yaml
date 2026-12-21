@@ -1,0 +1,19 @@
+services:
+  locust:
+    image: locustio/locust:2.47.0
+    command:
+      - --locustfile=/mnt/locust/locustfile.py
+      - --web-host=0.0.0.0
+    environment:
+      LOCUST_HOST: ${LOCUST_HOST:-http://minikube:30880}
+    ports:
+      - "127.0.0.1:8089:8089"
+    volumes:
+      - ./locustfile.py:/mnt/locust/locustfile.py:ro
+    networks:
+      - minikube
+
+networks:
+  minikube:
+    external: true
+    name: minikube
