@@ -1,0 +1,19 @@
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: iot-api
+  namespace: monitoring
+  labels:
+    release: prometheus
+spec:
+  jobName: iot-api
+  metricsPath: /metrics
+  scrapeInterval: 5s
+  scrapeTimeout: 4s
+  scrapeProtocols:
+    - OpenMetricsText1.0.0
+  honorTimestamps: true
+  trackTimestampsStaleness: false
+  staticConfigs:
+    - targets:
+        - iot-api.iot.svc.cluster.local:8080
