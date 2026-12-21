@@ -1,0 +1,186 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="735" viewBox="0 0 1320 735" role="img"
+     aria-labelledby="title description">
+    <title id="title">Архитектура</title>
+    <desc id="description">Горизонтальная схема. Сверху сетевые обращения, ниже четыре этапа Go и один общий Redis.
+    </desc>
+    <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+                orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#526981"/>
+        </marker>
+        <marker id="data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+                orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#0e766e"/>
+        </marker>
+    </defs>
+    <rect x="0" y="0" width="1320" height="735" rx="0" fill="#f3f6fa" stroke="none"/>
+    <text x="40" y="56" font-family="Arial, sans-serif" font-size="34" font-weight="700" fill="#102b47"
+          text-anchor="start">Архитектура
+    </text>
+    <rect x="40" y="125" width="228" height="65" rx="14" fill="#ffffff" stroke="#c6d5e5"/>
+    <text x="54" y="152" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#26394e"
+          text-anchor="start">Симулятор
+    </text>
+    <text x="54" y="175" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#26394e"
+          text-anchor="start">Отправляет замеры
+    </text>
+    <rect x="360" y="125" width="300" height="65" rx="14" fill="#ffffff" stroke="#c6d5e5"/>
+    <text x="374" y="152" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#26394e"
+          text-anchor="start">Service iot-api:8080
+    </text>
+    <text x="374" y="175" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#26394e"
+          text-anchor="start">Направляет запрос в одну копию
+    </text>
+    <rect x="800" y="125" width="225" height="65" rx="14" fill="#ffffff" stroke="#c6d5e5"/>
+    <text x="814" y="152" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#26394e"
+          text-anchor="start">Prometheus
+    </text>
+    <text x="814" y="175" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#26394e"
+          text-anchor="start">Опрашивает и хранит историю
+    </text>
+    <rect x="1090" y="125" width="190" height="65" rx="14" fill="#ffffff" stroke="#c6d5e5"/>
+    <text x="1104" y="152" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#26394e"
+          text-anchor="start">Grafana
+    </text>
+    <text x="1104" y="175" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#26394e"
+          text-anchor="start">Показывает график
+    </text>
+    <line x1="268" y1="159" x2="354" y2="159" stroke="#526981" stroke-width="2"/>
+    <polygon points="354,159 346,155 346,163" fill="#526981"/>
+    <text x="312" y="149" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#26394e"
+          text-anchor="middle">POST
+    </text>
+    <line x1="800" y1="159" x2="666" y2="159" stroke="#526981" stroke-width="2"/>
+    <polygon points="666,159 674,163 674,155" fill="#526981"/>
+    <text x="733" y="149" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#26394e"
+          text-anchor="middle">GET /metrics
+    </text>
+    <line x1="1090" y1="159" x2="1031" y2="159" stroke="#526981" stroke-width="2"/>
+    <polygon points="1031,159 1039,163 1039,155" fill="#526981"/>
+    <text x="1058" y="149" font-family="Arial, sans-serif" font-size="12" font-weight="400" fill="#26394e"
+          text-anchor="middle">запрос
+    </text>
+    <line x1="510" y1="191" x2="510" y2="231" stroke="#526981" stroke-width="2"/>
+    <polygon points="510,231 514,223 506,223" fill="#526981"/>
+    <rect x="40" y="237" width="1240" height="212" rx="14" fill="#e7eff9" stroke="#c6d5e5"/>
+    <text x="60" y="269" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#102b47"
+          text-anchor="start">СЕРВИС
+    </text>
+    <text x="1260" y="267" font-family="Arial, sans-serif" font-size="15" font-weight="400" fill="#425c77"
+          text-anchor="end">В Minikube HPA меняет число копий Go от 2 до 5
+    </text>
+    <rect x="40" y="505" width="1240" height="184" rx="14" fill="#e4f3ef" stroke="#afcec7"/>
+    <text x="60" y="536" font-family="Arial, sans-serif" font-size="23" font-weight="700" fill="#0e5550"
+          text-anchor="start">REDIS
+    </text>
+    <rect x="60" y="290" width="285" height="130" rx="14" fill="#ffffff" stroke="none"/>
+    <text x="75" y="323" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#173c63"
+          text-anchor="start">1 Прием
+    </text>
+    <text x="75" y="350" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">POST проверяет замер
+    </text>
+    <text x="75" y="373" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">и записывает его в Redis
+    </text>
+    <text x="75" y="396" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">После записи отвечает 202
+    </text>
+    <line x1="202" y1="427" x2="202" y2="504" stroke="#0e766e" stroke-width="2"/>
+    <polygon points="202,504 206,496 198,496" fill="#0e766e"/>
+    <rect x="60" y="550" width="285" height="107" rx="14" fill="#ffffff" stroke="none"/>
+    <text x="75" y="580" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0e5550"
+          text-anchor="start">Входящий поток метрик
+    </text>
+    <text x="75" y="607" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">CPU (%), RPS (запросов/с)
+    </text>
+    <text x="75" y="630" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">Задержка (мс), память (%)
+    </text>
+    <line x1="346" y1="390" x2="362" y2="390" stroke="#526981" stroke-width="2"/>
+    <polygon points="362,390 354,386 354,394" fill="#526981"/>
+    <rect x="365" y="290" width="285" height="130" rx="14" fill="#ffffff" stroke="none"/>
+    <text x="380" y="323" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#173c63"
+          text-anchor="start">2 Расчет
+    </text>
+    <text x="380" y="350" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">Горутина берет замер и окно
+    </text>
+    <text x="380" y="373" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">из 50 предыдущих значений
+    </text>
+    <text x="380" y="396" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">Считает среднее и z-score
+    </text>
+    <line x1="507" y1="427" x2="507" y2="504" stroke="#0e766e" stroke-width="2"/>
+    <polygon points="507,504 511,496 503,496" fill="#0e766e"/>
+    <polygon points="507,427 503,435 511,435" fill="#0e766e"/>
+    <rect x="365" y="550" width="285" height="107" rx="14" fill="#ffffff" stroke="none"/>
+    <text x="380" y="580" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0e5550"
+          text-anchor="start">Окно и результат
+    </text>
+    <text x="380" y="607" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">Обновляет окно и хранит расчет
+    </text>
+    <text x="380" y="630" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">Готовое задание удаляется
+    </text>
+    <line x1="651" y1="390" x2="667" y2="390" stroke="#526981" stroke-width="2"/>
+    <polygon points="667,390 659,386 659,394" fill="#526981"/>
+    <rect x="670" y="290" width="285" height="130" rx="14" fill="#ffffff" stroke="none"/>
+    <text x="685" y="323" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#173c63"
+          text-anchor="start">3 Подготовка
+    </text>
+    <text x="685" y="350" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">Вторая горутина собирает
+    </text>
+    <text x="685" y="373" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">точку для графика: время,
+    </text>
+    <text x="685" y="396" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">замер, среднее, z-score
+    </text>
+    <line x1="812" y1="427" x2="812" y2="504" stroke="#0e766e" stroke-width="2"/>
+    <polygon points="812,504 816,496 808,496" fill="#0e766e"/>
+    <polygon points="812,427 808,435 816,435" fill="#0e766e"/>
+    <rect x="670" y="550" width="285" height="107" rx="14" fill="#ffffff" stroke="none"/>
+    <text x="685" y="580" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0e5550"
+          text-anchor="start">Очередь выдачи
+    </text>
+    <text x="685" y="607" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">Сохраняет точку для графика
+    </text>
+    <text x="685" y="630" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">Удаляет промежуточный расчет
+    </text>
+    <rect x="975" y="290" width="285" height="130" rx="14" fill="#ffffff" stroke="none"/>
+    <text x="990" y="323" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#173c63"
+          text-anchor="start">4 Выдача
+    </text>
+    <text x="990" y="350" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">GET /metrics берет пачку
+    </text>
+    <text x="990" y="373" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">и отдает ее Prometheus
+    </text>
+    <text x="990" y="396" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">После ответа помечает выдачу
+    </text>
+    <line x1="1117" y1="427" x2="1117" y2="504" stroke="#0e766e" stroke-width="2"/>
+    <polygon points="1117,504 1121,496 1113,496" fill="#0e766e"/>
+    <rect x="975" y="550" width="285" height="107" rx="14" fill="#ffffff" stroke="none"/>
+    <text x="990" y="580" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#0e5550"
+          text-anchor="start">Отправленная пачка
+    </text>
+    <text x="990" y="607" font-family="Arial, sans-serif" font-size="17" font-weight="400" fill="#26394e"
+          text-anchor="start">Счетчики сохраняются
+    </text>
+    <line x1="916" y1="550" x2="916" y2="475" stroke="#0e766e" stroke-width="2"/>
+    <line x1="916" y1="475" x2="1045" y2="475" stroke="#0e766e" stroke-width="2"/>
+    <line x1="1045" y1="475" x2="1045" y2="422" stroke="#0e766e" stroke-width="2"/>
+    <polygon points="1045,422 1041,430 1049,430" fill="#0e766e"/>
+    <text x="981" y="465" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#0e766e"
+          text-anchor="middle">Чтение пачки
+    </text>
+</svg>

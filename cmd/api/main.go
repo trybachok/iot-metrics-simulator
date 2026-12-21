@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -54,7 +55,9 @@ func run() error {
 		}
 	}()
 	metricStore := storage.NewRedisStore(redisClient)
-	metricService := application.NewMetricService(metricStore)
+	metricService := application.NewMetricService(
+		metricStore, metricStore, metricStore,
+	)
 
 	savers := transport.MetricSavers{
 		CPU:     metricService.SaveCPU,
@@ -62,14 +65,18 @@ func run() error {
 		Latency: metricService.SaveLatency,
 		Memory:  metricService.SaveMemory,
 	}
-	router, err := transport.NewRouter("openapi.yaml", savers)
+	router, err := transport.NewRouter("openapi.yaml", savers, metricStore)
 	if err != nil {
 		return fmt.Errorf("не удалось загрузить контракт API: %w", err)
 	}
 
+	publicRouter := http.NewServeMux()
+	publicRouter.Handle("GET /metrics", transport.NewMetricsHandler(metricStore))
+	publicRouter.Handle("/", router)
+
 	server := &http.Server{
 		Addr:              address,
-		Handler:           router,
+		Handler:           publicRouter,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,
@@ -87,7 +94,14 @@ func serve(
 	)
 	defer stop()
 
-	go metricService.RunAnalytics()
+	workerContext, stopWorkers := context.WithCancel(context.Background())
+	var workers sync.WaitGroup
+	workers.Go(func() { metricService.RunAnalytics(workerContext) })
+	workers.Go(func() { metricService.RunDashboardPreparation(workerContext) })
+	defer func() {
+		stopWorkers()
+		workers.Wait()
+	}()
 	serverErrors := make(chan error, 1)
 	go func() {
 		log.Printf("Запуск HTTP-сервера на %s", server.Addr)
@@ -108,8 +122,6 @@ func serve(
 		return fmt.Errorf("ошибка остановки HTTP-сервера: %w", err)
 	}
 
-	// После завершения HTTP-запросов закрываем канал аналитики
-	metricService.StopAnalytics()
 	if serverError != nil && !errors.Is(serverError, http.ErrServerClosed) {
 		return fmt.Errorf(
 			"HTTP-сервер завершился с ошибкой: %w", serverError,

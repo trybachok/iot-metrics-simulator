@@ -3,130 +3,193 @@ package application
 import (
 	"context"
 	"log/slog"
+	"strconv"
 	"time"
 
 	"iot-metrics-simulator/internal/domain"
 )
 
-type MetricStore interface {
-	Append(context.Context, string, time.Time, float64) ([]float64, error)
-}
-
-const analysisQueueSize = 128
-
-type analysisTask struct {
-	metricName     string
-	value          float64
-	previousValues []float64
-}
+const workerPollInterval = 100 * time.Millisecond
 
 type MetricService struct {
-	store        MetricStore
-	analysisJobs chan analysisTask
-	analysisDone chan struct{}
+	writer        MeasurementWriter
+	analysis      AnalysisStore
+	dashboard     DashboardStore
+	analysisJobs  chan string
+	dashboardJobs chan struct{}
 }
 
-func NewMetricService(store MetricStore) *MetricService {
+func NewMetricService(
+	writer MeasurementWriter,
+	analysis AnalysisStore,
+	dashboard DashboardStore,
+) *MetricService {
 	return &MetricService{
-		store:        store,
-		analysisJobs: make(chan analysisTask, analysisQueueSize),
-		analysisDone: make(chan struct{}),
+		writer:        writer,
+		analysis:      analysis,
+		dashboard:     dashboard,
+		analysisJobs:  make(chan string, 128),
+		dashboardJobs: make(chan struct{}, 1),
 	}
-}
-
-func (service *MetricService) RunAnalytics() {
-	defer close(service.analysisDone)
-	for task := range service.analysisJobs {
-		analyze(task)
-	}
-}
-
-// StopAnalytics закрывает канал и ждет обработки задач из него
-func (service *MetricService) StopAnalytics() {
-	close(service.analysisJobs)
-	<-service.analysisDone
 }
 
 func (service *MetricService) SaveCPU(
-	requestContext context.Context,
-	metric domain.CPUMetric,
+	ctx context.Context, metric domain.CPUMetric,
 ) error {
-	return service.save(requestContext, "cpu", metric.Timestamp, metric.CPU)
+	return service.save(ctx, "cpu", metric.Timestamp, metric.CPU)
 }
 
 func (service *MetricService) SaveRPS(
-	requestContext context.Context,
-	metric domain.RPSMetric,
+	ctx context.Context, metric domain.RPSMetric,
 ) error {
-	return service.save(requestContext, "rps", metric.Timestamp, metric.RPS)
+	return service.save(ctx, "rps", metric.Timestamp, metric.RPS)
 }
 
 func (service *MetricService) SaveLatency(
-	requestContext context.Context,
-	metric domain.LatencyMetric,
+	ctx context.Context, metric domain.LatencyMetric,
 ) error {
-	return service.save(
-		requestContext, "latency", metric.Timestamp, metric.LatencyMS,
-	)
+	return service.save(ctx, "latency", metric.Timestamp, metric.LatencyMS)
 }
 
 func (service *MetricService) SaveMemory(
-	requestContext context.Context,
-	metric domain.MemoryMetric,
+	ctx context.Context, metric domain.MemoryMetric,
 ) error {
-	return service.save(
-		requestContext, "memory", metric.Timestamp,
-		metric.MemoryPercent,
-	)
+	return service.save(ctx, "memory", metric.Timestamp, metric.MemoryPercent)
 }
 
 func (service *MetricService) save(
-	requestContext context.Context,
-	metricName string,
-	timestamp time.Time,
-	value float64,
+	ctx context.Context, kind string, timestamp time.Time, value float64,
 ) error {
-	previousValues, err := service.store.Append(
-		requestContext, metricName, timestamp, value,
-	)
-	if err != nil {
+	measurement := Measurement{Type: kind, Timestamp: timestamp, Value: value}
+	if _, err := service.writer.SaveMeasurement(ctx, measurement); err != nil {
 		return err
 	}
-
-	if len(previousValues) == domain.AnalysisWindowSize {
-		service.analysisJobs <- analysisTask{
-			metricName:     metricName,
-			value:          value,
-			previousValues: previousValues,
-		}
+	select {
+	case service.analysisJobs <- kind:
+	default:
 	}
 	return nil
 }
 
-func analyze(task analysisTask) {
-	result, ready := domain.AnalyzeMetric(task.previousValues, task.value)
-	if !ready {
-		return
+func (service *MetricService) RunAnalytics(ctx context.Context) {
+	ticker := time.NewTicker(workerPollInterval)
+	defer ticker.Stop()
+	for ctx.Err() == nil {
+		select {
+		case <-ctx.Done():
+			return
+		case kind := <-service.analysisJobs:
+			service.processMeasurement(ctx, kind)
+		case <-ticker.C:
+			service.processPendingMeasurements(ctx)
+		}
 	}
-	if !result.HasZScore {
-		slog.Debug(
-			"Рассчитано скользящее среднее",
-			"metric", task.metricName, "average", result.Average,
-		)
-		return
+}
+
+func (service *MetricService) processPendingMeasurements(ctx context.Context) {
+	for ctx.Err() == nil {
+		worked := false
+		for _, kind := range metricTypes {
+			worked = service.processMeasurement(ctx, kind) || worked
+		}
+		if !worked {
+			return
+		}
 	}
-	if result.Anomaly {
-		slog.Warn(
-			"Обнаружена аномалия",
-			"metric", task.metricName, "average", result.Average,
-			"z_score", result.ZScore,
-		)
-		return
+}
+
+func (service *MetricService) processMeasurement(
+	ctx context.Context, kind string,
+) bool {
+	job, found, err := service.analysis.NextForAnalysis(ctx, kind)
+	if err != nil {
+		slog.ErrorContext(ctx, "Ошибка чтения замера", "error", err)
+		return false
+	}
+	if !found {
+		return false
 	}
 
-	slog.Debug(
-		"Рассчитана статистика замера",
-		"metric", task.metricName, "average", result.Average,
-		"z_score", result.ZScore,
-	)
+	result := calculateResult(job)
+	committed, err := service.analysis.CompleteAnalysis(ctx, result)
+	if err != nil {
+		slog.ErrorContext(ctx, "Ошибка сохранения расчета", "error", err)
+		return false
+	}
+	if committed {
+		logAnalysis(ctx, result)
+		select {
+		case service.dashboardJobs <- struct{}{}:
+		default:
+		}
+	}
+	return true
+}
+
+func calculateResult(job AnalysisJob) AnalysisResult {
+	result := AnalysisResult{Measurement: job.Measurement}
+	analysis, ready := domain.AnalyzeMetric(job.Previous, job.Measurement.Value)
+	if ready {
+		result.Analysis = &AnalysisValues{
+			Average: analysis.Average, Anomaly: analysis.Anomaly,
+		}
+		if analysis.HasZScore {
+			result.Analysis.ZScore = strconv.FormatFloat(
+				analysis.ZScore, 'g', -1, 64,
+			)
+		}
+	}
+	return result
+}
+
+func logAnalysis(ctx context.Context, result AnalysisResult) {
+	if result.Analysis == nil {
+		return
+	}
+	analysis := result.Analysis
+	fields := []any{"metric", result.Measurement.Type, "average", analysis.Average}
+	if analysis.ZScore != "" {
+		fields = append(fields, "z_score", analysis.ZScore)
+	}
+	if analysis.Anomaly {
+		slog.WarnContext(ctx, "Обнаружена аномалия", fields...)
+		return
+	}
+	slog.DebugContext(ctx, "Рассчитана статистика замера", fields...)
+}
+
+func (service *MetricService) RunDashboardPreparation(ctx context.Context) {
+	ticker := time.NewTicker(workerPollInterval)
+	defer ticker.Stop()
+	for ctx.Err() == nil {
+		select {
+		case <-ctx.Done():
+			return
+		case <-service.dashboardJobs:
+		case <-ticker.C:
+		}
+		for ctx.Err() == nil && service.prepareNextPoint(ctx) {
+		}
+	}
+}
+
+func (service *MetricService) prepareNextPoint(ctx context.Context) bool {
+	id, result, found, err := service.dashboard.NextForPreparation(ctx)
+	if err != nil {
+		slog.ErrorContext(ctx, "Ошибка чтения расчета", "error", err)
+		return false
+	}
+	if !found {
+		return false
+	}
+	point := DashboardPoint{
+		Measurement: result.Measurement,
+		Analysis:    result.Analysis,
+		TimeMillis:  result.Measurement.Timestamp.UnixMilli(),
+	}
+	if _, err := service.dashboard.SaveDashboardPoint(ctx, id, point); err != nil {
+		slog.ErrorContext(ctx, "Ошибка подготовки точки", "error", err)
+		return false
+	}
+	return true
 }

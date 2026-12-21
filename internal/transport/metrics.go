@@ -10,6 +10,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
+	"iot-metrics-simulator/internal/application"
 	"iot-metrics-simulator/internal/domain"
 )
 
@@ -28,7 +29,10 @@ type MetricSavers struct {
 	Memory  func(context.Context, domain.MemoryMetric) error
 }
 
-func NewRouter(openAPIPath string, savers MetricSavers) (http.Handler, error) {
+func NewRouter(
+	openAPIPath string, savers MetricSavers,
+	observations application.HTTPObservationWriter,
+) (http.Handler, error) {
 	schemas, err := loadRequestSchemas(
 		openAPIPath, cpuPath, rpsPath, latencyPath, memoryPath,
 	)
@@ -39,17 +43,19 @@ func NewRouter(openAPIPath string, savers MetricSavers) (http.Handler, error) {
 	router := http.NewServeMux()
 	router.HandleFunc("POST "+cpuPath, metricHandler(
 		schemas[cpuPath], "cpu", domain.NewCPUMetric, savers.CPU,
+		cpuPath, observations,
 	))
 	router.HandleFunc("POST "+rpsPath, metricHandler(
 		schemas[rpsPath], "rps", domain.NewRPSMetric, savers.RPS,
+		rpsPath, observations,
 	))
 	router.HandleFunc("POST "+latencyPath, metricHandler(
 		schemas[latencyPath], "latency_ms",
-		domain.NewLatencyMetric, savers.Latency,
+		domain.NewLatencyMetric, savers.Latency, latencyPath, observations,
 	))
 	router.HandleFunc("POST "+memoryPath, metricHandler(
 		schemas[memoryPath], "memory_percent",
-		domain.NewMemoryMetric, savers.Memory,
+		domain.NewMemoryMetric, savers.Memory, memoryPath, observations,
 	))
 	return router, nil
 }
@@ -59,13 +65,23 @@ func metricHandler[Metric any](
 	valueField string,
 	newMetric func(time.Time, float64) (Metric, error),
 	save func(context.Context, Metric) error,
+	route string, observations application.HTTPObservationWriter,
 ) http.HandlerFunc {
 	return func(responseWriter http.ResponseWriter, request *http.Request) {
+		status := http.StatusAccepted
+		started := time.Now()
+		if observations != nil {
+			defer func() {
+				recordResponse(request.Context(), observations, route, status, started)
+			}()
+		}
+
 		contentType := request.Header.Get("Content-Type")
 		mediaType, _, err := mime.ParseMediaType(contentType)
 		if err != nil || mediaType != "application/json" {
+			status = http.StatusUnsupportedMediaType
 			writeError(
-				responseWriter, http.StatusUnsupportedMediaType,
+				responseWriter, status,
 				"unsupported_media_type",
 				"Неподдерживаемый тип данных",
 			)
@@ -79,8 +95,9 @@ func metricHandler[Metric any](
 			requestBody, requestSchema, valueField,
 		)
 		if decodeError != nil {
+			status = http.StatusBadRequest
 			writeError(
-				responseWriter, http.StatusBadRequest,
+				responseWriter, status,
 				"invalid_metric", "Недопустимый формат",
 			)
 			return
@@ -88,8 +105,9 @@ func metricHandler[Metric any](
 
 		metric, validationError := newMetric(timestamp, metricValue)
 		if validationError != nil {
+			status = http.StatusBadRequest
 			writeError(
-				responseWriter, http.StatusBadRequest,
+				responseWriter, status,
 				"invalid_metric", "Недопустимый формат",
 			)
 			return
@@ -101,14 +119,31 @@ func metricHandler[Metric any](
 				"Не удалось сохранить замер",
 				"field", valueField, "error", saveError,
 			)
+			status = http.StatusServiceUnavailable
 			writeError(
-				responseWriter, http.StatusServiceUnavailable,
+				responseWriter, status,
 				"unavailable", "Сервис временно не доступен",
 			)
 			return
 		}
 
-		responseWriter.WriteHeader(http.StatusAccepted)
+		responseWriter.WriteHeader(status)
+	}
+}
+
+func recordResponse(
+	requestContext context.Context, writer application.HTTPObservationWriter,
+	route string, status int, started time.Time,
+) {
+	observation := application.HTTPObservation{
+		Route: route, Status: status, Duration: time.Since(started),
+	}
+	ctx, cancel := context.WithTimeout(
+		context.WithoutCancel(requestContext), time.Second,
+	)
+	defer cancel()
+	if err := writer.RecordResponse(ctx, observation); err != nil {
+		slog.ErrorContext(ctx, "Ошибка записи показателей HTTP", "error", err)
 	}
 }
 

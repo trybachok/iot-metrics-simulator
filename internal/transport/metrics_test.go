@@ -247,6 +247,7 @@ func TestRouterUsesSchemaLoadedAtStartup(t *testing.T) {
 	var savedMetric domain.CPUMetric
 	handler, err := NewRouter(
 		openAPIPath, MetricSavers{CPU: recordMetric(&savedMetric)},
+		nil,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -290,7 +291,7 @@ func TestRouterUsesSchemaLoadedAtStartup(t *testing.T) {
 
 func newTestRouter(t *testing.T, savers MetricSavers) http.Handler {
 	t.Helper()
-	handler, err := NewRouter(testOpenAPIPath, savers)
+	handler, err := NewRouter(testOpenAPIPath, savers, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
