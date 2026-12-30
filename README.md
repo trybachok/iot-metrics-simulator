@@ -50,8 +50,8 @@ Prometheus опрашивает `/metrics` каждые 5 секунд и исп
 
 ## Сборка и запуск Go-сервиса в Minikube
 
-Предварительно должен быть установлен Docker и Minikube. Все команды необходимо выполнять из корня
-проекта.
+Для запуска нужны Docker и Minikube, для установки NGINX требуется Helm,
+для запуска Locust требуется Docker Compose. Все команды выполнять из корня проекта.
 
 1. Запустить Minikube с драйвером Docker:
 
@@ -148,7 +148,14 @@ NodePort контроллера NGINX. [Ingress](deploy/ingress.yaml) задае
    minikube kubectl -- -n iot describe ingress iot-api-ingress
    ```
 
+   Контроллер применяет правила асинхронно. Если в разделе `Events` еще нет
+   события `AddedOrUpdated`, через несколько секунд повторить только команду `describe`.
+
 ## Мониторинг
+
+Инструкция предполагает, что в пространстве имен `monitoring` уже установлен
+Helm-релиз `prometheus` пакета `kube-prometheus-stack` с Prometheus Operator,
+Prometheus и Grafana. Для настройки опроса нужен ресурс `ScrapeConfig`.
 
 1. Настроить опрос сервиса и загрузить дашборд.
 
@@ -163,7 +170,16 @@ NodePort контроллера NGINX. [Ingress](deploy/ingress.yaml) задае
    minikube kubectl -- -n monitoring port-forward svc/prometheus-grafana 3000:80
    ```
 
-3. Открыть [Grafana](http://127.0.0.1:3000) и выбрать дашборд **IoT Metrics Simulator**.
+3. Открыть [Grafana](http://127.0.0.1:3000). Если открылась форма входа,
+   получить имя пользователя и пароль из секрета Kubernetes в отдельном терминале и войти в Grafana.
+   Команды выводят учетные данные в открытом виде.
+
+   ```sh
+   minikube kubectl -- -n monitoring get secret prometheus-grafana -o go-template='{{index .data "admin-user" | base64decode}}{{"\n"}}'
+   minikube kubectl -- -n monitoring get secret prometheus-grafana -o go-template='{{index .data "admin-password" | base64decode}}{{"\n"}}'
+   ```
+
+4. Выбрать дашборд **IoT Metrics Simulator**.
    Панель «HTTP-запросы в секунду» показывает фактическую нагрузку на API.
    Панель «Входной RPS» показывает значения, которые генерирует симулятор.
 
