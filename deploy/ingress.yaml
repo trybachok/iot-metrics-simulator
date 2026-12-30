@@ -1,0 +1,39 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: iot-api-ingress
+  namespace: iot
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: minikube
+      http:
+        paths:
+          - path: /metrics/cpu
+            pathType: Exact
+            backend:
+              service:
+                name: iot-api
+                port:
+                  name: http
+          - path: /metrics/rps
+            pathType: Exact
+            backend:
+              service:
+                name: iot-api
+                port:
+                  name: http
+          - path: /metrics/latency
+            pathType: Exact
+            backend:
+              service:
+                name: iot-api
+                port:
+                  name: http
+          - path: /metrics/memory
+            pathType: Exact
+            backend:
+              service:
+                name: iot-api
+                port:
+                  name: http
