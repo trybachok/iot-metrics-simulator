@@ -4,6 +4,7 @@ services:
     command:
       - --locustfile=/mnt/locust/locustfile.py
       - --web-host=0.0.0.0
+      - --stop-timeout=10
     environment:
       LOCUST_HOST: ${LOCUST_HOST:-http://minikube:31318}
     ports:

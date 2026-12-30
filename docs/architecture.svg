@@ -19,10 +19,10 @@
     </text>
     <rect x="40" y="125" width="228" height="65" rx="14" fill="#ffffff" stroke="#c6d5e5"/>
     <text x="54" y="152" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#26394e"
-          text-anchor="start">Симулятор
+          text-anchor="start">Locust
     </text>
     <text x="54" y="175" font-family="Arial, sans-serif" font-size="14" font-weight="400" fill="#26394e"
-          text-anchor="start">Отправляет замеры
+          text-anchor="start">POST через NGINX
     </text>
     <rect x="360" y="125" width="300" height="65" rx="14" fill="#ffffff" stroke="#c6d5e5"/>
     <text x="374" y="152" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#26394e"
@@ -48,7 +48,7 @@
     <line x1="268" y1="159" x2="354" y2="159" stroke="#526981" stroke-width="2"/>
     <polygon points="354,159 346,155 346,163" fill="#526981"/>
     <text x="312" y="149" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#26394e"
-          text-anchor="middle">POST
+          text-anchor="middle">Ingress
     </text>
     <line x1="800" y1="159" x2="666" y2="159" stroke="#526981" stroke-width="2"/>
     <polygon points="666,159 674,163 674,155" fill="#526981"/>
